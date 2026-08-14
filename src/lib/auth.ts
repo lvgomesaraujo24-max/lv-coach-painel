@@ -90,18 +90,5 @@ export async function senhaConfere(tentativa: string): Promise<boolean> {
   return diferenca === 0;
 }
 
-/** Usado pelas Netlify Scheduled Functions para chamar rotas internas sem cookie de sessão. */
-export function cronConfere(tentativa: string | null): boolean {
-  const esperado = process.env.CRON_SECRET;
-  if (!esperado || !tentativa) return false;
-  if (tentativa.length !== esperado.length) return false;
-
-  let diferenca = 0;
-  for (let i = 0; i < esperado.length; i++) {
-    diferenca |= esperado.charCodeAt(i) ^ tentativa.charCodeAt(i);
-  }
-  return diferenca === 0;
-}
-
 export const NOME_COOKIE = COOKIE;
 export const DURACAO_COOKIE_S = DURACAO_S;

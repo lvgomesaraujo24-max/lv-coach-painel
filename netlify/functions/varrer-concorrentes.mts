@@ -1,39 +1,31 @@
 import type { Config } from "@netlify/functions";
+import { varrerTodos } from "../../src/lib/concorrentes";
 
 /**
- * Netlify Scheduled Function — domingo 09:00 UTC (06:00 BRT), ver netlify.toml.
+ * Netlify Scheduled Function — domingo 09:00 UTC (06:00 BRT), ver config abaixo.
  *
- * Só chama a própria rota da aplicação (mesmo caminho que o botão "Varrer
- * agora" usa), autenticando com CRON_SECRET em vez de cookie de sessão.
+ * Chama a lógica direto (não a rota HTTP): a raspagem no Apify pode levar
+ * minutos, e uma rota do Next.js publicada como function síncrona da Netlify
+ * é morta em poucos segundos independente do `maxDuration` do código (isso é
+ * config de Vercel, não vale aqui). Scheduled Functions têm até 15 minutos.
  */
 export default async () => {
-  const base = process.env.URL ?? "https://courageous-squirrel-01c524.netlify.app";
-  const segredo = process.env.CRON_SECRET;
+  try {
+    const resultados = await varrerTodos();
+    const novos = resultados.reduce((s, r) => s + r.reelsNovos, 0);
 
-  if (!segredo) {
-    console.error("CRON_SECRET não configurado — varredura de concorrentes abortada.");
-    return new Response("CRON_SECRET ausente", { status: 500 });
-  }
+    console.log(`Varredura de concorrentes: ${novos} reels novos.`);
+    for (const r of resultados) {
+      console.log(
+        r.erro ? `  ${r.handle}: ERRO — ${r.erro}` : `  ${r.handle}: ${r.reelsNovos} novos de ${r.reelsVistos}`,
+      );
+    }
 
-  const r = await fetch(`${base}/api/concorrentes/varrer`, {
-    method: "POST",
-    headers: { "x-cron-secret": segredo },
-  });
-  const d = await r.json();
-
-  if (!r.ok) {
-    console.error(`Varredura de concorrentes falhou (${r.status}):`, d.erro ?? d);
+    return new Response("ok");
+  } catch (erro) {
+    console.error("Varredura de concorrentes falhou:", erro);
     return new Response("falhou", { status: 500 });
   }
-
-  console.log(`Varredura de concorrentes: ${d.novos} reels novos.`);
-  for (const res of d.resultados ?? []) {
-    console.log(
-      res.erro ? `  ${res.handle}: ERRO — ${res.erro}` : `  ${res.handle}: ${res.reelsNovos} novos`,
-    );
-  }
-
-  return new Response("ok");
 };
 
 export const config: Config = {

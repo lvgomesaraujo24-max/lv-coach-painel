@@ -1,37 +1,29 @@
 import type { Config } from "@netlify/functions";
+import { varrer } from "../../src/lib/radar";
 
 /**
- * Netlify Scheduled Function — diário 15:30 UTC (12:30 BRT), ver netlify.toml.
+ * Netlify Scheduled Function — diário 15:30 UTC (12:30 BRT), ver config abaixo.
  *
- * Só chama a própria rota da aplicação (mesmo caminho que o botão "Varrer
- * PubMed" usa), autenticando com CRON_SECRET em vez de cookie de sessão.
+ * Chama a lógica direto (não a rota HTTP): buscar e classificar artigos no
+ * PubMed pode levar minutos, e uma rota do Next.js publicada como function
+ * síncrona da Netlify é morta em poucos segundos independente do
+ * `maxDuration` do código (isso é config de Vercel, não vale aqui).
+ * Scheduled Functions têm até 15 minutos.
  */
 export default async () => {
-  const base = process.env.URL ?? "https://courageous-squirrel-01c524.netlify.app";
-  const segredo = process.env.CRON_SECRET;
+  try {
+    const r = await varrer();
 
-  if (!segredo) {
-    console.error("CRON_SECRET não configurado — radar diário abortado.");
-    return new Response("CRON_SECRET ausente", { status: 500 });
-  }
+    console.log(
+      `Radar diário: ${r.buscados} no PubMed · ${r.novos} novos · ${r.classificados} classificados.`,
+    );
+    for (const e of r.erros ?? []) console.error(`  termo falhou: ${e}`);
 
-  const r = await fetch(`${base}/api/radar?acao=varrer`, {
-    method: "POST",
-    headers: { "x-cron-secret": segredo },
-  });
-  const d = await r.json();
-
-  if (!r.ok) {
-    console.error(`Radar diário falhou (${r.status}):`, d.erro ?? d);
+    return new Response("ok");
+  } catch (erro) {
+    console.error("Radar diário falhou:", erro);
     return new Response("falhou", { status: 500 });
   }
-
-  console.log(
-    `Radar diário: ${d.buscados} no PubMed · ${d.novos} novos · ${d.classificados} classificados.`,
-  );
-  for (const e of d.erros ?? []) console.error(`  termo falhou: ${e}`);
-
-  return new Response("ok");
 };
 
 export const config: Config = {
