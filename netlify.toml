@@ -11,19 +11,11 @@
 # ---------------------------------------------------------------------------
 # Tarefas agendadas — o motivo principal de hospedar.
 #
-# Rodam na nuvem da Netlify: não dependem do PC estar ligado, nem do Agendador
-# de Tarefas do Windows. Os horários são UTC; o Brasil (UTC-3) não tem mais
-# horário de verão, então a conversão é fixa.
-# ---------------------------------------------------------------------------
-
-# Varredura dos concorrentes — domingo 06:00 BRT = 09:00 UTC
-[functions."varrer-concorrentes"]
-  schedule = "0 9 * * 0"
-
-# Radar de evidências — diário 12:30 BRT = 15:30 UTC, pronto para o bloco das 13h
-[functions."radar-diario"]
-  schedule = "30 15 * * *"
-
+# Os horários vivem no próprio código de cada função agora (netlify/functions/
+# varrer-concorrentes.mts e radar-diario.mts, via `export const config`), não
+# aqui — declarar nos dois lugares é redundante e pode conflitar. UTC; o
+# Brasil (UTC-3) não tem mais horário de verão, então a conversão é fixa:
+# domingo 06:00 BRT = 09:00 UTC · diário 12:30 BRT = 15:30 UTC.
 # ---------------------------------------------------------------------------
 # As rotas de varredura e publicação demoram mais que o teto padrão de 10s.
 # ---------------------------------------------------------------------------

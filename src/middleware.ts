@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { NOME_COOKIE, tokenValido } from "@/lib/auth";
+import { NOME_COOKIE, tokenValido, cronConfere } from "@/lib/auth";
 
 /**
  * Porteiro do painel.
@@ -11,10 +11,20 @@ import { NOME_COOKIE, tokenValido } from "@/lib/auth";
  */
 const LIVRES = ["/login", "/api/auth"];
 
+/** Só estas rotas aceitam o segredo de cron — nada além disso passa sem cookie. */
+const ROTAS_CRON = ["/api/concorrentes/varrer", "/api/radar"];
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (LIVRES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return NextResponse.next();
+  }
+
+  if (
+    ROTAS_CRON.includes(pathname) &&
+    cronConfere(req.headers.get("x-cron-secret"))
+  ) {
     return NextResponse.next();
   }
 
