@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/**
+ * Paleta LV COACH — creme quente, acento laranja-terracota, verde para alta.
+ * Um tema só: o painel é ferramenta de trabalho, não site público, e o creme
+ * é parte da identidade. Nada de inversão automática para dark.
+ */
+:root {
+  --radius: 0.875rem;
+
+  --background: #f2ede4;
+  --foreground: #241f1a;
+
+  --card: #fbf8f3;
+  --card-foreground: #241f1a;
+
+  --popover: #fbf8f3;
+  --popover-foreground: #241f1a;
+
+  /* Laranja da aba ativa e do CTA */
+  --primary: #e2703a;
+  --primary-foreground: #fffaf4;
+
+  --secondary: #e8e1d5;
+  --secondary-foreground: #3d352c;
+
+  --muted: #e8e1d5;
+  --muted-foreground: #7d7264;
+
+  --accent: #f6ede2;
+  --accent-foreground: #241f1a;
+
+  --destructive: #c0442e;
+
+  /* Verde de variação positiva */
+  --positive: #2f8f5b;
+  --negative: #c0442e;
+
+  --border: #ddd4c6;
+  --input: #ddd4c6;
+  --ring: #e2703a;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  /* Rótulo pequeno, maiúsculo e espaçado — o padrão do painel. */
+  .rotulo {
+    @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground;
+  }
+  /* Números grandes de KPI: sempre tabulares, para não dançar ao atualizar. */
+  .numero {
+    @apply text-3xl font-bold tracking-tight tabular-nums;
+  }
+}
