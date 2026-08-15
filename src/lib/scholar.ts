@@ -40,15 +40,14 @@ export const TERMOS_PADRAO = [
   "training volume",
   "squat",
   "gluteus maximus",
-  "resistance training\" AND women",
-  "resistance training\" OR \"strength training",
+  "women",
+  "resistance training",
+  "training resistance",
   "EMG",
   "menstrual cycle",
-  "hypertrophy OR \"muscle thickness",
-  "women OR females",
+  "hypertrophy",
   "lipedema",
   "treinamento de força",
-  "training resistance",
 ];
 
 const REMETENTE = "scholaralerts-noreply@google.com";
