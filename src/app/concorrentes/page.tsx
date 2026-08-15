@@ -1,9 +1,24 @@
-import { listarCriadores, listarReels } from "@/lib/concorrentes";
+import {
+  compararComRivais,
+  diasComHistorico,
+  insightsCofre,
+  listarCriadores,
+  listarReels,
+  reelsEmAlta,
+  seriesSeguidores,
+} from "@/lib/concorrentes";
+import { lerPosts } from "@/lib/instagram";
 import { ConcorrentesView } from "@/components/concorrentes-view";
-import type { Criador, ReelRival } from "@/lib/concorrentes";
+import { ComparativoRivais } from "@/components/concorrentes/comparativo-rivais";
+import { ReelsEmAlta } from "@/components/concorrentes/reels-em-alta";
+import { InsightsCofre } from "@/components/concorrentes/insights-cofre";
+import type { Criador, PontoSerie, ReelEmAlta, ReelRival } from "@/lib/concorrentes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** Janela do comparativo: 90 dias dos seus posts contra o que está rastreado. */
+const JANELA_DIAS = 90;
 
 function saudacao(): string {
   const h = new Date().getHours();
@@ -15,14 +30,29 @@ function saudacao(): string {
 export default async function ConcorrentesPage() {
   let criadores: Criador[] = [];
   let reels: ReelRival[] = [];
+  let series: Record<string, PontoSerie[]> = {};
+  let emAlta: ReelEmAlta[] = [];
+  let varreduras = 0;
+  let meusPosts: { views: number; comentarios: number }[] = [];
   let erro: string | null = null;
 
   try {
-    criadores = await listarCriadores();
-    reels = await listarReels();
+    const desde = new Date(Date.now() - JANELA_DIAS * 86_400_000).toISOString().slice(0, 10);
+
+    [criadores, reels, series, emAlta, varreduras, meusPosts] = await Promise.all([
+      listarCriadores(),
+      listarReels(),
+      seriesSeguidores(),
+      reelsEmAlta(),
+      diasComHistorico(),
+      lerPosts(desde),
+    ]);
   } catch (e) {
     erro = e instanceof Error ? e.message : "Falha ao abrir o rastreador.";
   }
+
+  const comparativo = compararComRivais(meusPosts, reels);
+  const cofre = insightsCofre(reels);
 
   const ultima = criadores
     .map((c) => c.varridoEm)
@@ -46,7 +76,20 @@ export default async function ConcorrentesPage() {
           <p className="mt-1 text-sm text-muted-foreground">{erro}</p>
         </div>
       ) : (
-        <ConcorrentesView criadores={criadores} reels={reels} />
+        <>
+          <ConcorrentesView criadores={criadores} reels={reels} series={series} />
+
+          {reels.length > 0 && (
+            <>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <ComparativoRivais c={comparativo} />
+                <ReelsEmAlta reels={emAlta} varreduras={varreduras} />
+              </div>
+
+              <InsightsCofre i={cofre} />
+            </>
+          )}
+        </>
       )}
 
       <footer className="space-y-1 text-xs text-muted-foreground">
@@ -56,12 +99,10 @@ export default async function ConcorrentesPage() {
           de speech-to-text, a segunda exigiria OCR sobre os frames do vídeo.
         </p>
         <p>
-          A varredura de domingo às 6h não roda sozinha: o Next.js não tem
-          agendador. Veja no README como registrar{" "}
-          <code className="rounded bg-secondary px-1 py-0.5">
-            scripts/varrer-concorrentes.mjs
-          </code>{" "}
-          no Agendador de Tarefas do Windows.
+          Histórico de seguidores e de views é gravado desde 15/08/2026, um ponto
+          por varredura. O gráfico de crescimento e a lista “em alta” só têm o que
+          mostrar depois de duas varreduras — antes disso não existe com o que
+          comparar.
         </p>
       </footer>
     </div>
