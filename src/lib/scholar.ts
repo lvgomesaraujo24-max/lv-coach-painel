@@ -8,6 +8,12 @@
  *
  * Sem SDK do Google: só fetch + REST, para não trazer uma dependência inteira
  * por três chamadas HTTP.
+ *
+ * O e-mail do alerta não tem parte text/plain — só text/html (confirmado
+ * inspecionando a mensagem crua via Gmail API). O parser lê o HTML direto:
+ * cada resultado é um <a class="gse_alrt_title"> (o link real do artigo está
+ * no parâmetro `url=` do redirecionador do Scholar), seguido de um <div> de
+ * autores/revista/ano e um <div class="gse_alrt_sni"> de resumo.
  */
 
 export class ScholarError extends Error {}
@@ -113,35 +119,23 @@ async function listarMensagens(termo: string, dias: number): Promise<string[]> {
 const base64urlDecode = (s: string) =>
   Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf-8");
 
-/** Acha a primeira parte text/plain na árvore de partes do MIME (recursivo). */
-function acharTextoPlano(payload: any): string | null {
-  if (payload?.mimeType === "text/plain" && payload.body?.data) {
+/** Acha a parte text/html na árvore de partes do MIME (recursivo). */
+function acharHtml(payload: any): string | null {
+  if (payload?.mimeType === "text/html" && payload.body?.data) {
     return base64urlDecode(payload.body.data);
   }
   for (const parte of payload?.parts ?? []) {
-    const achado = acharTextoPlano(parte);
+    const achado = acharHtml(parte);
     if (achado) return achado;
   }
   return null;
-}
-
-/** Fallback grosseiro: tira tags HTML se não existir parte text/plain. */
-function acharTextoHtml(payload: any): string | null {
-  if (payload?.mimeType === "text/html" && payload.body?.data) {
-    return base64urlDecode(payload.body.data).replace(/<[^>]+>/g, " ");
-  }
-  for (const parte of payload?.parts ?? []) {
-    const achado = acharTextoHtml(parte);
-    if (achado) return achado;
-  }
-  return null;
-}
-
-async function obterCorpo(messageId: string): Promise<string> {
-  const d = await gmailGet(`/messages/${messageId}?format=full`);
-  return acharTextoPlano(d.payload) ?? acharTextoHtml(d.payload) ?? "";
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+async function obterHtml(messageId: string): Promise<string> {
+  const d = await gmailGet(`/messages/${messageId}?format=full`);
+  return acharHtml(d.payload) ?? "";
+}
 
 interface Entrada {
   titulo: string;
@@ -152,33 +146,41 @@ interface Entrada {
   abstract: string;
 }
 
+const decodeEntidades = (s: string) =>
+  s
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+
+const semTags = (s: string) => decodeEntidades(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+
 /**
- * Cada resultado do e-mail vira um bloco começando em "### ". O link do
- * Acadêmico é um redirecionador — a URL real do artigo mora no parâmetro
- * `url=` dele. A segunda linha do bloco é "Autores - Revista, Ano" (ou
- * variações mais curtas: sem revista, ou sem ano nenhum).
+ * Cada resultado no e-mail é um `<a class="gse_alrt_title" href="...">`
+ * (link real do artigo no parâmetro `url=`), seguido de um `<div>` de
+ * "Autores - Revista, Ano" e, quase sempre, um `<div class="gse_alrt_sni">`
+ * de resumo. Regex em vez de parser de HTML de verdade porque a estrutura é
+ * fixa (template do Google, não conteúdo de terceiros) — se um dia mudar, a
+ * varredura volta zero e não quebra silenciosamente graças ao log de `buscados`.
  */
-function parseCorpo(corpo: string): Entrada[] {
-  const blocos = corpo.split(/\n(?=###\s)/);
+function parseHtml(html: string): Entrada[] {
+  const RE =
+    /<a\s+href="([^"]+)"\s+class="gse_alrt_title"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<div[^>]*color:#006621[^>]*>([\s\S]*?)<\/div>(?:\s*<div class="gse_alrt_sni"[^>]*>([\s\S]*?)<\/div>)?/g;
+
   const entradas: Entrada[] = [];
+  let m: RegExpExecArray | null;
 
-  for (const bloco of blocos) {
-    const m = bloco.match(/^###\s*(?:\[(?:PDF|HTML|CITATION)\]\s*)?\[([^\]]+)\]\(([^)\s]+)\)/);
-    if (!m) continue;
+  while ((m = RE.exec(html)) !== null) {
+    const hrefBruto = decodeEntidades(m[1]);
+    const urlReal = hrefBruto.match(/[?&]url=([^&]+)/)?.[1];
+    const url = urlReal ? decodeURIComponent(urlReal) : hrefBruto;
 
-    const titulo = m[1].replace(/\*/g, "").trim();
-    const linkRedirecionado = m[2];
-    const urlReal = linkRedirecionado.match(/[?&]url=([^&]+)/)?.[1];
-    const url = urlReal ? decodeURIComponent(urlReal) : linkRedirecionado;
+    const titulo = semTags(m[2]);
     if (!titulo || !url) continue;
 
-    const linhas = bloco
-      .slice(m[0].length)
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-
-    const linhaCreditos = linhas[0] ?? "";
+    const linhaCreditos = semTags(m[3]);
     let autores = linhaCreditos;
     let revista = "";
     let ano = "";
@@ -194,12 +196,7 @@ function parseCorpo(corpo: string): Entrada[] {
       autores = "";
     }
 
-    const abstract = linhas
-      .slice(1)
-      .filter((l) => !l.startsWith("|") && !l.startsWith("###"))
-      .join(" ")
-      .replace(/\*/g, "")
-      .trim();
+    const abstract = m[4] ? semTags(m[4]) : "";
 
     entradas.push({ titulo, url, autores, revista, ano, abstract });
   }
@@ -222,8 +219,8 @@ export async function buscar(termo: string, dias = 7, max = 10): Promise<Artigo[
   const artigos: Artigo[] = [];
 
   for (const id of ids) {
-    const corpo = await obterCorpo(id);
-    for (const e of parseCorpo(corpo)) {
+    const html = await obterHtml(id);
+    for (const e of parseHtml(html)) {
       artigos.push({
         pmid: `scholar:${await hashUrl(e.url)}`,
         titulo: e.titulo,
