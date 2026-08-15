@@ -155,6 +155,134 @@ export function analisar(posts: Post[], regua: Regua = REGUA_PADRAO): Analise {
   };
 }
 
+/* ------------------------------------------------------------------ *
+ * Análise crítica por tipo de conteúdo — baseada em regras, sem IA.
+ *
+ * Compara Reels/Carrossel/Imagem pelo que a API realmente entrega (views,
+ * saves, shares, comentários, interações), sem inventar "taxa de conversão"
+ * ou métrica que a Meta não expõe. A leitura é sempre relativa aos próprios
+ * dados da conta — não existe corte "bom"/"ruim" fixo no código.
+ * ------------------------------------------------------------------ */
+
+const ROTULO_TIPO: Record<string, string> = {
+  REELS: "Reels",
+  VIDEO: "Vídeo",
+  CAROUSEL_ALBUM: "Carrossel",
+  IMAGE: "Imagem única",
+};
+
+export const rotuloTipo = (tipo: string): string => ROTULO_TIPO[tipo] ?? tipo;
+
+export interface EstatTipo {
+  tipo: string;
+  posts: number;
+  parcelaPosts: number;
+  mediaViews: number;
+  mediaSaves: number;
+  mediaShares: number;
+  mediaComentarios: number;
+  /** Soma de interações / soma de views — não média das taxas, para não deixar um post pequeno distorcer. */
+  taxaEngajamento: number;
+}
+
+export interface AnaliseConteudo {
+  porTipo: EstatTipo[];
+  /** Tipos com amostra pequena demais (< amostraMinima) entram na tabela mas não nos insights. */
+  amostraMinima: number;
+  melhorEngajamento: EstatTipo | null;
+  maiorVolume: EstatTipo | null;
+  insights: string[];
+  recomendacoes: string[];
+}
+
+const media = (ns: number[]) => (ns.length ? soma(ns) / ns.length : 0);
+const pct = (n: number, casas = 1) => n.toFixed(casas).replace(".", ",");
+
+export function analisarConteudo(posts: Post[], amostraMinima = 3): AnaliseConteudo {
+  const grupos = new Map<string, Post[]>();
+  for (const p of posts) {
+    const lista = grupos.get(p.tipo) ?? [];
+    lista.push(p);
+    grupos.set(p.tipo, lista);
+  }
+
+  const porTipo: EstatTipo[] = [...grupos.entries()]
+    .map(([tipo, lista]) => {
+      const somaViews = soma(lista.map((p) => p.views));
+      const somaInteracoes = soma(lista.map((p) => p.interacoes));
+      return {
+        tipo,
+        posts: lista.length,
+        parcelaPosts: posts.length > 0 ? (lista.length / posts.length) * 100 : 0,
+        mediaViews: media(lista.map((p) => p.views)),
+        mediaSaves: media(lista.map((p) => p.saves)),
+        mediaShares: media(lista.map((p) => p.shares)),
+        mediaComentarios: media(lista.map((p) => p.comentarios)),
+        taxaEngajamento: somaViews > 0 ? (somaInteracoes / somaViews) * 100 : 0,
+      };
+    })
+    .sort((a, b) => b.posts - a.posts);
+
+  const comAmostra = porTipo.filter((t) => t.posts >= amostraMinima);
+  const melhorEngajamento =
+    [...comAmostra].sort((a, b) => b.taxaEngajamento - a.taxaEngajamento)[0] ?? null;
+  const maiorVolume = [...comAmostra].sort((a, b) => b.posts - a.posts)[0] ?? null;
+
+  const insights: string[] = [];
+  const recomendacoes: string[] = [];
+
+  if (comAmostra.length < 2) {
+    insights.push(
+      "Ainda não há posts suficientes em pelo menos dois tipos de conteúdo diferentes " +
+        `(mínimo ${amostraMinima} cada) para comparar. Isso se resolve sozinho com mais posts no período.`,
+    );
+    return { porTipo, amostraMinima, melhorEngajamento, maiorVolume, insights, recomendacoes };
+  }
+
+  const ranking = [...comAmostra].sort((a, b) => b.taxaEngajamento - a.taxaEngajamento);
+  const [primeiro, segundo] = ranking;
+
+  insights.push(
+    `${rotuloTipo(primeiro.tipo)} tem a maior taxa de engajamento (${pct(primeiro.taxaEngajamento)}%)` +
+      (segundo
+        ? `, seguido de ${rotuloTipo(segundo.tipo)} (${pct(segundo.taxaEngajamento)}%).`
+        : "."),
+  );
+
+  if (maiorVolume && melhorEngajamento && maiorVolume.tipo !== melhorEngajamento.tipo) {
+    insights.push(
+      `Você está postando principalmente ${rotuloTipo(maiorVolume.tipo)} ` +
+        `(${pct(maiorVolume.parcelaPosts, 0)}% do conteúdo do período), mas ` +
+        `${rotuloTipo(melhorEngajamento.tipo)} engaja proporcionalmente melhor ` +
+        `(${pct(melhorEngajamento.taxaEngajamento)}% vs ${pct(maiorVolume.taxaEngajamento)}%).`,
+    );
+    recomendacoes.push(
+      `Aumentar a frequência de ${rotuloTipo(melhorEngajamento.tipo)} — hoje é só ` +
+        `${pct(melhorEngajamento.parcelaPosts, 0)}% do conteúdo, mas tem o melhor engajamento proporcional.`,
+    );
+    recomendacoes.push(
+      `Testar ajustes em ${rotuloTipo(maiorVolume.tipo)} (gancho nos primeiros segundos, CTA mais direto) — ` +
+        `é o formato com mais alcance/volume, mas convertendo menos que poderia.`,
+    );
+  } else if (maiorVolume) {
+    insights.push(
+      `Bom sinal: ${rotuloTipo(maiorVolume.tipo)}, seu tipo mais publicado, também é o de melhor engajamento.`,
+    );
+    recomendacoes.push(`Manter o que está funcionando em ${rotuloTipo(maiorVolume.tipo)} e escalar o volume.`);
+  }
+
+  const porComentarios = [...comAmostra].sort((a, b) => b.mediaComentarios - a.mediaComentarios)[0];
+  if (porComentarios && porComentarios.tipo !== primeiro.tipo) {
+    insights.push(
+      `${rotuloTipo(porComentarios.tipo)} gera mais comentários em média ` +
+        `(${pct(porComentarios.mediaComentarios)} por post) do que os outros formatos — ` +
+        "indício de que estimula mais conversa, mesmo sem liderar em engajamento total.",
+    );
+  }
+
+  return { porTipo, amostraMinima, melhorEngajamento, maiorVolume, insights, recomendacoes };
+}
+
 /** Primeira frase da legenda — o gancho, na prática. */
 export function gancho(legenda: string, limite = 72): string {
   const limpa = legenda.replace(/\s+/g, " ").trim();

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { lerPosts, lerDiario, ultimaSincronizacao } from "@/lib/instagram";
-import { analisar, kpis, REGUA_PADRAO } from "@/lib/analytics";
+import { analisar, analisarConteudo, kpis, REGUA_PADRAO } from "@/lib/analytics";
 import { KpiCard } from "@/components/analytics/kpi-card";
 import { HeaterList } from "@/components/analytics/heater-list";
 import { ReguaControl } from "@/components/analytics/regua-control";
 import { ConversionChart } from "@/components/analytics/conversion-chart";
 import { JanelaTabs } from "@/components/analytics/janela-tabs";
+import { AnaliseCritica } from "@/components/analytics/analise-critica";
 import { Button } from "@/components/ui/button";
 
 export const runtime = "nodejs";
@@ -49,10 +50,9 @@ export default async function AnalyticsPage({
     ultimaSincronizacao(),
   ]);
 
-  const analise = analisar(
-    posts.filter((p) => p.publicadoEm.slice(0, 10) >= desde),
-    { retencaoX, savesMin },
-  );
+  const postsJanela = posts.filter((p) => p.publicadoEm.slice(0, 10) >= desde);
+  const analise = analisar(postsJanela, { retencaoX, savesMin });
+  const analiseConteudo = analisarConteudo(postsJanela);
 
   const semDados = dias.length === 0 && posts.length === 0;
 
@@ -108,6 +108,8 @@ export default async function AnalyticsPage({
           />
 
           <ConversionChart posts={analise.posts} />
+
+          <AnaliseCritica analise={analiseConteudo} />
 
           <footer className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
             <p>
