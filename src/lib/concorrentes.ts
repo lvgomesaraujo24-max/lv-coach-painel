@@ -132,6 +132,45 @@ export interface ResultadoVarredura {
   erro?: string;
 }
 
+/**
+ * Seguidores e nome do perfil.
+ *
+ * Precisa de uma chamada própria com `resultsType: "details"`: a resposta de
+ * `"posts"` não traz contagem de seguidores em campo nenhum (verificado contra
+ * a API — nenhuma chave casando com /follow/). O `details` também devolve
+ * `latestPosts`, mas só 12 itens e poucos vídeos, insuficiente para escolher
+ * um top 5 por views — por isso as duas chamadas, e não uma.
+ *
+ * Falha aqui não derruba a varredura: reels valem mais que o número de
+ * seguidores, então o erro vira `null` e a varredura segue.
+ */
+async function buscarPerfil(
+  usuario: string,
+  token: string,
+): Promise<{ seguidores: number | null; nome: string }> {
+  try {
+    const r = await fetch(`${RUN_SYNC}?token=${token}&timeout=120`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        directUrls: [`https://www.instagram.com/${usuario}/`],
+        resultsType: "details",
+        resultsLimit: 1,
+      }),
+    });
+    if (!r.ok) return { seguidores: null, nome: "" };
+
+    const perfil = (await r.json())?.[0];
+    const n = Number(perfil?.followersCount);
+    return {
+      seguidores: Number.isFinite(n) && n > 0 ? n : null,
+      nome: String(perfil?.fullName ?? ""),
+    };
+  } catch {
+    return { seguidores: null, nome: "" };
+  }
+}
+
 /** Raspa os reels recentes de um perfil e guarda os top por views. */
 export async function varrerCriador(
   handle: string,
@@ -171,10 +210,7 @@ export async function varrerCriador(
     };
   }
 
-  const seguidores =
-    itens.find((i) => i?.ownerFollowersCount ?? i?.followersCount)?.ownerFollowersCount ??
-    itens[0]?.followersCount ??
-    null;
+  const { seguidores, nome } = await buscarPerfil(usuario, token);
 
   const reels = itens
     .filter((i) => i?.type === "Video" || i?.productType === "clips" || i?.videoPlayCount != null)
@@ -223,7 +259,9 @@ export async function varrerCriador(
 
   await db`
     UPDATE criadores
-       SET seguidores = COALESCE(${seguidores}, seguidores), varrido_em = ${agora}
+       SET seguidores = COALESCE(${seguidores}, seguidores),
+           nome       = COALESCE(NULLIF(${nome}, ''), nome),
+           varrido_em = ${agora}
      WHERE handle = ${handle}`;
 
   if (seguidores != null) {
