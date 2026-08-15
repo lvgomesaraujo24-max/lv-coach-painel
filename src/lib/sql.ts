@@ -134,6 +134,37 @@ export async function garantirSchema() {
       no_cofre       BOOLEAN NOT NULL DEFAULT false
     )`;
 
+  /**
+   * Histórico das duas métricas que a varredura sobrescrevia.
+   *
+   * A chave é (entidade, dia), não um id serial: rodar a varredura duas vezes
+   * no mesmo dia atualiza o ponto em vez de duplicar, e a série continua com
+   * um ponto por dia. Sem isso não existe "cresceu quanto" nem "subiu quanto"
+   * — só o valor de agora, que o próximo domingo apaga.
+   */
+  await db`
+    CREATE TABLE IF NOT EXISTS criadores_historico (
+      handle      TEXT NOT NULL REFERENCES criadores(handle) ON DELETE CASCADE,
+      dia         DATE NOT NULL,
+      seguidores  INTEGER,
+      PRIMARY KEY (handle, dia)
+    )`;
+
+  await db`
+    CREATE TABLE IF NOT EXISTS reels_rivais_historico (
+      url          TEXT NOT NULL REFERENCES reels_rivais(url) ON DELETE CASCADE,
+      dia          DATE NOT NULL,
+      views        INTEGER NOT NULL DEFAULT 0,
+      likes        INTEGER NOT NULL DEFAULT 0,
+      comentarios  INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (url, dia)
+    )`;
+
+  // Anotação e tags manuais por reel (classificação sem LLM — a marcação é
+  // sua, feita na própria lista).
+  await db`ALTER TABLE reels_rivais ADD COLUMN IF NOT EXISTS nota TEXT NOT NULL DEFAULT ''`;
+  await db`ALTER TABLE reels_rivais ADD COLUMN IF NOT EXISTS tags TEXT NOT NULL DEFAULT ''`;
+
   await db`
     CREATE TABLE IF NOT EXISTS agendamentos (
       id         TEXT PRIMARY KEY,
@@ -192,6 +223,8 @@ export async function garantirSchema() {
   await db`CREATE INDEX IF NOT EXISTS idx_rivais_views ON reels_rivais(views DESC)`;
   await db`CREATE INDEX IF NOT EXISTS idx_ag_quando ON agendamentos(quando)`;
   await db`CREATE INDEX IF NOT EXISTS idx_radar_visto ON radar_artigos(visto_em DESC)`;
+  await db`CREATE INDEX IF NOT EXISTS idx_hist_criador ON criadores_historico(handle, dia DESC)`;
+  await db`CREATE INDEX IF NOT EXISTS idx_hist_reel ON reels_rivais_historico(url, dia DESC)`;
 
   pronto = true;
 }

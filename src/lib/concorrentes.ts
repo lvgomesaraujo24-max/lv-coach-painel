@@ -195,6 +195,7 @@ export async function varrerCriador(
   await garantirSchema();
   const db = sql();
   const agora = new Date().toISOString();
+  const hoje = agora.slice(0, 10);
   let novos = 0;
 
   for (const r of reels) {
@@ -209,12 +210,28 @@ export async function varrerCriador(
       ON CONFLICT (url) DO UPDATE SET
         views = EXCLUDED.views, likes = EXCLUDED.likes,
         comentarios = EXCLUDED.comentarios, legenda = EXCLUDED.legenda`;
+
+    // Ponto do dia. O UPDATE no conflito é o que torna a varredura manual
+    // repetível: rodar de novo hoje corrige o ponto de hoje, não cria outro.
+    await db`
+      INSERT INTO reels_rivais_historico (url, dia, views, likes, comentarios)
+      VALUES (${r.url}, ${hoje}, ${r.views}, ${r.likes}, ${r.comentarios})
+      ON CONFLICT (url, dia) DO UPDATE SET
+        views = EXCLUDED.views, likes = EXCLUDED.likes,
+        comentarios = EXCLUDED.comentarios`;
   }
 
   await db`
     UPDATE criadores
        SET seguidores = COALESCE(${seguidores}, seguidores), varrido_em = ${agora}
      WHERE handle = ${handle}`;
+
+  if (seguidores != null) {
+    await db`
+      INSERT INTO criadores_historico (handle, dia, seguidores)
+      VALUES (${handle}, ${hoje}, ${seguidores})
+      ON CONFLICT (handle, dia) DO UPDATE SET seguidores = EXCLUDED.seguidores`;
+  }
 
   return { handle, reelsNovos: novos, reelsVistos: reels.length };
 }
