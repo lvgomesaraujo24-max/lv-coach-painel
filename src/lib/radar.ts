@@ -1,5 +1,5 @@
 import { sql, garantirSchema } from "./sql";
-import { buscar, TERMOS_PADRAO } from "./pubmed";
+import { buscar, TERMOS_PADRAO } from "./scholar";
 import { classificarArtigos } from "./claude";
 import { PESO_TAG } from "./radar-tipos";
 import type { ArtigoClassificado, Tag } from "./radar-tipos";
@@ -62,6 +62,7 @@ export async function listar(incluirPular = false): Promise<ArtigoClassificado[]
     revista: l.revista,
     publicadoEm: l.publicado_em,
     doi: l.doi,
+    url: l.url,
     autores: l.autores,
     tag: l.tag as Tag,
     nota: l.nota,
@@ -109,7 +110,7 @@ export interface ResultadoRadar {
 }
 
 /**
- * Busca no PubMed, descarta o que já está no banco e classifica só o resto.
+ * Busca no Google Acadêmico, descarta o que já está no banco e classifica só o resto.
  *
  * A deduplicação vem antes da Claude de propósito: reclassificar o mesmo artigo
  * toda manhã gastaria tokens para chegar na mesma tag.
@@ -155,9 +156,9 @@ export async function varrer(dias = 7, porTermo = 10): Promise<ResultadoRadar> {
 
     await db`
       INSERT INTO radar_artigos (pmid, titulo, abstract, revista, publicado_em,
-        doi, autores, tag, nota, tema_cruzado, visto_em)
+        doi, url, autores, tag, nota, tema_cruzado, visto_em)
       VALUES (${a.pmid}, ${a.titulo}, ${a.abstract}, ${a.revista},
-        ${a.publicadoEm}, ${a.doi}, ${a.autores}, ${c.tag}, ${c.nota},
+        ${a.publicadoEm}, ${a.doi}, ${a.url}, ${a.autores}, ${c.tag}, ${c.nota},
         ${c.temaCruzado ?? ""}, ${agora})
       ON CONFLICT (pmid) DO NOTHING`;
     gravados++;

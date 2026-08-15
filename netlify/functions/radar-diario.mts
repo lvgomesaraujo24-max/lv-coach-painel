@@ -4,10 +4,10 @@ import { varrer } from "../../src/lib/radar";
 /**
  * Netlify Scheduled Function — diário 15:30 UTC (12:30 BRT), ver config abaixo.
  *
- * Chama a lógica direto (não a rota HTTP): buscar e classificar artigos no
- * PubMed pode levar minutos, e uma rota do Next.js publicada como function
- * síncrona da Netlify é morta em poucos segundos independente do
- * `maxDuration` do código (isso é config de Vercel, não vale aqui).
+ * Chama a lógica direto (não a rota HTTP): ler os alertas no Gmail e
+ * classificar artigos pode levar minutos, e uma rota do Next.js publicada
+ * como function síncrona da Netlify é morta em poucos segundos independente
+ * do `maxDuration` do código (isso é config de Vercel, não vale aqui).
  * Scheduled Functions têm até 15 minutos.
  */
 export default async () => {
@@ -15,7 +15,7 @@ export default async () => {
     const r = await varrer();
 
     console.log(
-      `Radar diário: ${r.buscados} no PubMed · ${r.novos} novos · ${r.classificados} classificados.`,
+      `Radar diário: ${r.buscados} no Google Acadêmico · ${r.novos} novos · ${r.classificados} classificados.`,
     );
     for (const e of r.erros ?? []) console.error(`  termo falhou: ${e}`);
 

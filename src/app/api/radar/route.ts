@@ -11,7 +11,7 @@ export async function GET() {
   return NextResponse.json({ temas, termos: lista.join("\n") });
 }
 
-/** POST /api/radar?acao=varrer — busca no PubMed e classifica o que for novo. */
+/** POST /api/radar?acao=varrer — busca no Google Acadêmico e classifica o que for novo. */
 export async function POST(req: Request) {
   const acao = new URL(req.url).searchParams.get("acao") ?? "varrer";
 

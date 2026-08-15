@@ -40,7 +40,7 @@ export function RadarView({
       const d = await r.json();
       if (!r.ok) return setErro(d.erro ?? "Falha na varredura.");
       setAviso(
-        `${d.buscados} artigos no PubMed · ${d.novos} novos · ${d.classificados} classificados` +
+        `${d.buscados} artigos no Google Acadêmico · ${d.novos} novos · ${d.classificados} classificados` +
           (d.erros?.length ? ` · ${d.erros.length} termo(s) falharam` : ""),
       );
       recarregar();
@@ -94,7 +94,7 @@ export function RadarView({
             </Button>
             <Button size="sm" variant="outline" onClick={varrer} disabled={ocupado !== null}>
               {ocupado === "varrer" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Varrer PubMed
+              Varrer Google Acadêmico
             </Button>
           </div>
         </header>
@@ -153,7 +153,7 @@ export function RadarView({
 
         {lista.length === 0 ? (
           <p className="border-t px-5 py-10 text-center text-sm text-muted-foreground">
-            Nada no radar ainda. Clique em “Varrer PubMed”.
+            Nada no radar ainda. Clique em “Varrer Google Acadêmico”.
           </p>
         ) : (
           <ul className="border-t">
@@ -221,14 +221,16 @@ export function RadarView({
                           doi.org/{a.doi} <ExternalLink className="size-3" />
                         </a>
                       )}
-                      <a
-                        href={`https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        PMID {a.pmid} <ExternalLink className="size-3" />
-                      </a>
+                      {a.url && (
+                        <a
+                          href={a.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                        >
+                          Ver artigo <ExternalLink className="size-3" />
+                        </a>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"

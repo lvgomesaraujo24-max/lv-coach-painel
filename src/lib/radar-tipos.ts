@@ -36,6 +36,8 @@ export interface ArtigoClassificado {
   revista: string;
   publicadoEm: string;
   doi: string;
+  /** Link direto ao artigo — obrigatório para fontes sem PMID (Google Acadêmico). */
+  url: string;
   autores: string;
   tag: Tag;
   /** Uma linha: por que essa tag, em termos de sala de musculação. */

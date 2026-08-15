@@ -168,6 +168,7 @@ export async function garantirSchema() {
       revista       TEXT NOT NULL DEFAULT '',
       publicado_em  TEXT NOT NULL DEFAULT '',
       doi           TEXT NOT NULL DEFAULT '',
+      url           TEXT NOT NULL DEFAULT '',
       autores       TEXT NOT NULL DEFAULT '',
       tag           TEXT NOT NULL,
       nota          TEXT NOT NULL DEFAULT '',
@@ -175,6 +176,10 @@ export async function garantirSchema() {
       visto_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
       lido          BOOLEAN NOT NULL DEFAULT false
     )`;
+
+  // Coluna nova em cima de bancos já existentes (o CREATE TABLE acima só
+  // roda numa tabela que ainda não existe).
+  await db`ALTER TABLE radar_artigos ADD COLUMN IF NOT EXISTS url TEXT NOT NULL DEFAULT ''`;
 
   await db`
     CREATE TABLE IF NOT EXISTS radar_config (

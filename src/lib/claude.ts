@@ -331,7 +331,7 @@ const ArtigoClassificacaoSchema = z.object({
 });
 
 /**
- * Classifica artigos do PubMed pelas quatro tags do radar.
+ * Classifica artigos do Google Acadêmico pelas quatro tags do radar.
  *
  * Recebe todos numa chamada só: o prompt de sistema é longo e mandá-lo uma vez
  * por artigo multiplicaria o custo sem melhorar a decisão.

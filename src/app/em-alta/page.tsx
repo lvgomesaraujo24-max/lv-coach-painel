@@ -60,18 +60,13 @@ export default async function EmAltaPage() {
 
       <footer className="space-y-1 text-xs text-muted-foreground">
         <p>
-          Fonte: PubMed (E-utilities do NCBI). Cite o DOI ao publicar — está no
-          detalhe de cada artigo.
+          Fonte: alertas do Google Acadêmico, lidos direto do Gmail. Cite o link
+          ao publicar — está no detalhe de cada artigo.
         </p>
         <p>
-          <strong className="text-foreground">Digest das 12h30:</strong> o Next.js
-          não tem agendador. Registre{" "}
-          <code className="rounded bg-secondary px-1 py-0.5">
-            scripts/radar-diario.mjs
-          </code>{" "}
-          no Agendador de Tarefas — ele varre e deixa o feed pronto para o seu
-          bloco das 13h. Envio por e-mail exigiria SMTP configurado; hoje o
-          digest fica aqui.
+          <strong className="text-foreground">Digest das 12h30:</strong> roda
+          sozinho na nuvem (Netlify Scheduled Function, todo dia às 12h30 BRT) —
+          o feed já está pronto quando você abre esta tela para o bloco das 13h.
         </p>
       </footer>
     </div>
